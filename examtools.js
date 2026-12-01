@@ -205,7 +205,7 @@ function make(t){const ex=state.exam;let q;if(t.startsWith('bank:')){q=bankToQ(p
 const hintsOf=q=>typeof hintSteps==='function'?hintSteps(q):[q.hint].filter(Boolean);
 const preOf=(ex,t)=>typeof prereqFor==='function'?prereqFor(ex,t):null;
 const fixRec=t=>{if(typeof recordFix==='function')recordFix(t)};
-const track=(q,res)=>{if(typeof trackQ==='function')return trackQ(q,res);try{window.ddTrack&&ddTrack({game:'retakeprep',course:'CHEM 3A',mode:'Plan',topic:EXAMS[state.exam].name+': '+((EXAMS[state.exam].sections.find(x=>x[0]===q.sec)||[])[1]||''),correct:res.earned>=q.pts})}catch(e){}};
+const track=(q,res)=>{if(typeof trackQ==='function')return trackQ(q,res);try{window.ddTrack&&ddTrack({game:'retakeprep',course:'CHEM 3A',mode:'Plan',topic:EXAMS[state.exam].name+': '+((typeof TYPE_NAMES!=='undefined'&&TYPE_NAMES[q.type])||(EXAMS[state.exam].sections.find(x=>x[0]===q.sec)||[])[1]||''),correct:res.earned>=q.pts})}catch(e){}};
 function reveal(q){if(typeof revealMC==='function')return revealMC(q);q.allParts.forEach(p=>{if(p.kind!=='mc')return;const e=el(p.id);if(e)e.querySelectorAll('label').forEach((l,i)=>{if(i===p.ans)l.classList.add('good')})})}
 function unlock(q){if(typeof unlockQ==='function')return unlockQ(q);const box=el(q.qid);box.classList.remove('ok','part','bad');q.allParts.forEach(p=>{const e=el(p.id);if(!e)return;(e.matches('input,select')?[e]:[...e.querySelectorAll('input,select')]).forEach(i=>{i.disabled=false;i.classList.remove('good','wrong')});if(p.kind==='mc')e.querySelectorAll('label').forEach(l=>{l.classList.remove('good','wrong');if(l.querySelector('input:checked'))l.classList.add('pick')});e.style.outline='';e.querySelectorAll('.obox,.d,.chk-opt').forEach(x=>x.style.pointerEvents='')})}
 
@@ -291,7 +291,7 @@ if(ui.mode==='plan')state.mode='plan';buildModes();show();
 window.RetakePlan={render,dueFixes,fixes,planOf,cleanFix,get session(){return sess}};
 })();
 
-/* ======================= Exam Day, printable mocks, video help, Lewis drawing ======================= */
+/* ======================= Exam Day, video help, Lewis drawing ======================= */
 (function(){
 if(typeof G==='undefined'||typeof EXAMS==='undefined'||!window.EXAM_BOOK)return;
 const el=id=>document.getElementById(id),course=EXAM_BOOK.course,is1A=course==='CHEM 1A',lewisExam=is1A?3:2;
@@ -334,7 +334,7 @@ new MutationObserver(addVideos).observe(el('train').parentNode,{childList:true,s
 /* ---------- Exam Day ---------- */
 const minsOf=e=>EXAMS[e].mins||(is1A?90:{1:60,2:90}[e]);
 let day=null;const fmtT=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-const bar=document.createElement('div');bar.id='edBar';bar.innerHTML='<div class="ed-idle"><button class="btn primary" id="edStart">Start Exam Day</button><button class="btn" id="edPrint">Print exam + key</button><small>Exam Day is timed, with no hints. You get only the Book and Calc.</small></div><div class="ed-live" hidden role="timer" aria-live="off"><b id="edClock"></b><span>Exam Day. Grade when you finish.</span></div>';
+const bar=document.createElement('div');bar.id='edBar';bar.innerHTML='<div class="ed-idle"><button class="btn primary" id="edStart">Start Exam Day</button><small>Exam Day is timed, with no hints. You get only the Book and Calc.</small></div><div class="ed-live" hidden role="timer" aria-live="off"><b id="edClock"></b><span>Exam Day. Grade when you finish.</span></div>';
 const jump=el('jump');jump.parentNode.insertBefore(bar,jump);
 const end=()=>{if(day){clearInterval(day.t);day=null}document.body.classList.remove('exam-day');bar.querySelector('.ed-idle').hidden=false;bar.querySelector('.ed-live').hidden=true};
 function tick(){if(!day)return;const left=Math.max(0,Math.ceil((day.end-Date.now())/1000));el('edClock').textContent=fmtT(left);el('edClock').classList.toggle('low',left<=300);if(left===300)toast('5 minutes left');if(left<=0){const c=window.confirm;window.confirm=()=>true;try{toast("Time's up. Grading your exam.");el('bGrade').click()}finally{window.confirm=c}}}
@@ -343,11 +343,51 @@ document.addEventListener('visibilitychange',tick);
 document.addEventListener('click',e=>{if(!day)return;const t=e.target.closest&&e.target.closest('.mode,.exam-card,#bNewMock');if(t){e.preventDefault();e.stopPropagation();toast('Finish and grade your exam first')}},true);
 const gr=el('bGrade').onclick;el('bGrade').onclick=function(){gr.call(this);if(state.mock&&state.mock.graded)end()};
 
-/* ---------- printable exam + key ---------- */
-const clean=s=>String(s||'').replace(/<input[^>]*>/g,'');const line='<span class="pr-line"></span>';
-function prPart(p){const lab=clean(p.label);if(p.kind==='sel')return `<div class="pr-p">${lab} ${line}<small>${p.opts.join('  •  ')}</small></div>`;if(p.kind==='mc')return `<ol class="pr-mc" type="a">${p.opts.map(o=>`<li>${o}</li>`).join('')}</ol>`;if(p.kind==='chk')return `<div class="pr-p">${lab}<small>Circle all that apply: ${p.opts.join('  •  ')}</small></div>`;if(p.kind==='obx')return `<div class="pr-p">${lab}${p.levels.map(l=>`<div class="pr-box"><b>${l.name}</b>${'<span></span>'.repeat(l.n)}</div>`).join('')}</div>`;if(p.kind==='lewis')return '<div class="pr-draw">Draw here</div>';if(p.kind==='wordeq')return `<div class="pr-p">Balanced equation: <span class="pr-line wide"></span></div>`;if(p.kind==='coef')return `<div class="pr-p">${p.r[0].map(f=>'___ '+fml(f)).join(' + ')} → ${p.r[1].map(f=>'___ '+fml(f)).join(' + ')}</div>`;return `<div class="pr-p">${lab} ${line}</div>`}
-function prQ(q,n){let body;if(q.table)body=`<table class="pr-t"><tr>${q.table.head.map(h=>`<th>${h}</th>`).join('')}</tr>${q.table.rows.map(r=>`<tr>${r.map(c=>`<td>${c.kind==='given'?(c.html||c.text||''):''}</td>`).join('')}</tr>`).join('')}</table>`;else body=(q.pd?`<div class="pr-pd">${q.pd.map((x,i)=>`<span>${x}<b>${String.fromCharCode(65+i)}</b></span>`).join('')}</div>`:'')+q.parts.map(prPart).join('');return `<section class="pr-q"><h3>${n}. <small>(${q.pts} points)</small></h3><div>${q.prompt}</div>${body}<div class="pr-work"></div></section>`}
-function printExam(){if(!state.mock)buildMock();const ex=EXAMS[state.exam],qs=state.mock.qs;let box=el('xPrint');if(!box){box=document.createElement('div');box.id='xPrint';document.body.appendChild(box)}const secs=ex.sections;let html=`<header><h1>${course} ${ex.name}: Practice Exam</h1><p>Name: <span class="pr-line wide"></span></p><p>Show your work. Use a calculator and your exam reference sheet. Time: ${minsOf(state.exam)} minutes. This practice exam is not graded.</p></header>`,sec='';qs.forEach((q,i)=>{if(q.sec!==sec){sec=q.sec;html+=`<h2>${(secs.find(s=>s[0]===sec)||[])[1]||''}</h2>`}html+=prQ(q,i+1)});html+=`<div class="pr-key"><h1>Answer Key: ${ex.name}</h1>${qs.map((q,i)=>`<section class="pr-k"><b>${i+1}.</b> ${q.sol}</section>`).join('')}</div>`;box.innerHTML=html;document.body.classList.add('printing');const off=()=>{document.body.classList.remove('printing');removeEventListener('afterprint',off)};addEventListener('afterprint',off);setTimeout(()=>window.print(),80)}
-el('edPrint').onclick=printExam;
-window.RetakePlus={minsOf,printExam,lewisData,LWPOOL,get examDay(){return day},end};
+/* ---------- Lewis drawing inside mock exams (same question slot, same points) ---------- */
+const RDRAW=[['NO₃⁻','N','O O O',-1,[[2,1,1]],3],['CO₃²⁻','C','O O O',-2,[[2,1,1]],3],['NO₂⁻','N','O O',-1,[[2,1]],2],['O₃','O','O O',0,[[2,1]],2]];
+const resSlot=is1A?'x3resonance':'resonance',resOrig=G[resSlot];let inMock=false;
+const lwPart=d=>({kind:'lewis',label:'',d,st:{b:d.O.map(()=>1),l:d.O.map(()=>0),c:0}});
+const lwTap='Tap a <b>bond</b> to switch single, double, or triple. Tap an <b>atom</b> to add a lone pair.';
+G[resSlot]=function(){if(!inMock)return resOrig();let q=resOrig(),r=null;
+ if(is1A){for(let i=0;i<120;i++){r=RDRAW.find(x=>q.prompt.includes('<b>'+x[0]+'</b>'));if(r)break;q=resOrig()}}else r=pick(RDRAW);
+ const d=lewisData(r.slice(0,5)),a=d.acc[0],pic=lewisSVG(d,a.b,a.l,a.c,false);
+ if(is1A){q.prompt=`Draw one valid Lewis structure of <b>${d.f}</b>. ${lwTap} Then answer:`;q.parts[0]=lwPart(d);q.sol=q.sol.replace('</ol>',`<li>One valid structure:${pic}</li></ol>`);return q}
+ q.prompt=`Draw one valid Lewis structure of <b>${d.f}</b>. ${lwTap} Then answer:`;q.work=false;q.parts=[lwPart(d),{kind:'num',label:'Number of resonance structures',ans:r[5],tol:0}];q.hint='Count total valence electrons first. Resonance appears when a double bond could sit in more than one equivalent place.';q.sol=`<ol><li>Total valence electrons = <span class="ans">${d.T}</span></li><li>The double bond can sit in any of <span class="ans">${r[5]}</span> equivalent positions.</li><li>One valid structure:${pic}</li></ol>`;return q};
+const lwStatus=e=>{if(e.target.closest&&e.target.closest('.lw')&&state.mode==='mock')setTimeout(()=>{try{updateStatus()}catch(_){}},0)};document.addEventListener('pointerup',lwStatus);document.addEventListener('keyup',lwStatus);
+const bmOrig=buildMock;buildMock=function(){inMock=true;try{return bmOrig.apply(this,arguments)}finally{inMock=false}};
+
+/* ---------- worked examples for skills without a video ---------- */
+const WX={
+x1stats:['Mean and standard deviation','Four masses are measured: 2.14, 2.18, 2.16, and 2.12 g.',['Mean = (2.14 + 2.18 + 2.16 + 2.12) ÷ 4 = 8.60 ÷ 4 = <b>2.15 g</b>','Subtract the mean from each value: −0.01, +0.03, +0.01, −0.03','Square and add: 0.0001 + 0.0009 + 0.0001 + 0.0009 = 0.0020','Divide by n − 1, which is 3: 0.0020 ÷ 3 = 0.00067','Take the square root: s = <b>0.026 g</b>'],'On the calculator, use 1-Var Stats and read Sx, the sample standard deviation.'],
+x1precision:['Precision vs. accuracy','A flask holds exactly 10.00 mL. Two students measure it three times.',['Student A: 9.62, 9.60, 9.61 mL. The values agree closely, so they are precise. The average, 9.61 mL, is far from 10.00 mL, so they are <b>precise, not accurate</b>.','Student B: 9.50, 10.60, 9.90 mL. The values are spread out, so they are not precise. The average, 10.00 mL, matches the true value, so they are <b>accurate on average, not precise</b>.'],'Check the spread for precision. Check the average against the true value for accuracy.'],
+x2hf:['Enthalpy of formation','Find ΔH° for 2 CO(g) + O₂(g) → 2 CO₂(g). ΔH°f: CO = −110.5 kJ/mol, CO₂ = −393.5 kJ/mol.',['O₂ is an element in its standard state, so its ΔH°f is 0.','Products: 2(−393.5) = −787.0 kJ','Reactants: 2(−110.5) + 1(0) = −221.0 kJ','ΔH° = products − reactants = −787.0 − (−221.0) = <b>−566.0 kJ</b>'],'Multiply each ΔH°f by its coefficient, then do products minus reactants.'],
+x2hess:["Hess's law",'Find ΔH for SO₂ + ½ O₂ → SO₃ using (1) S + O₂ → SO₂, ΔH = −297 kJ and (2) 2 S + 3 O₂ → 2 SO₃, ΔH = −792 kJ.',['SO₂ must be a reactant, so flip reaction 1: SO₂ → S + O₂, ΔH = +297 kJ','Only 1 SO₃ is needed, so multiply reaction 2 by ½: S + 3/2 O₂ → SO₃, ΔH = −396 kJ','Add them. S cancels, and 3/2 O₂ − 1 O₂ leaves ½ O₂ on the left.','ΔH = +297 + (−396) = <b>−99 kJ</b>'],'Flipping changes the sign. Scaling a reaction scales its ΔH by the same number.'],
+x3bonde:['Bond energies','For H₂ + Cl₂ → 2 HCl, ΔH = −185 kJ. H–H = 436 and Cl–Cl = 243 kJ/mol. Estimate the H–Cl bond energy.',['Bonds broken: 436 + 243 = 679 kJ','ΔH = broken − made, so made = broken − ΔH = 679 − (−185) = 864 kJ','Two H–Cl bonds form: 2(H–Cl) = 864 kJ','H–Cl = 864 ÷ 2 = <b>432 kJ/mol</b>'],'Breaking bonds takes energy. Making bonds releases it.']
+};
+const wxHTML=w=>`<details class="wx"><summary>See a worked example: ${w[0]}</summary><p><b>Example.</b> ${w[1]}</p><ol>${w[2].map(s=>`<li>${s}</li>`).join('')}</ol><p class="wx-tip">${w[3]}</p></details>`;
+function addExamples(){document.querySelectorAll('.q').forEach(b=>{const w=b.querySelector('.fbwrap');if(!w||w.querySelector('.wx'))return;if(!w.querySelector('.fb.bad,.fb.part'))return;const x=WX[QT[b.id]];if(x)w.insertAdjacentHTML('beforeend',wxHTML(x))})}
+new MutationObserver(addExamples).observe(el('train').parentNode,{childList:true,subtree:true});
+/* a returning student's mock can be built before this file loads: rebuild it if untouched */
+if(state.mock&&!state.mock.graded&&!state.mock.qs.some(q=>q.allParts&&q.allParts.some(answered))&&state.mock.qs.some(q=>q.type===resSlot&&!(q.allParts||q.parts).some(p=>p.kind==='lewis'))){const x=state.mock.exam;buildMock();state.mock.exam=x==null?state.exam:x}
+
+/* ---------- mock exam answers survive reloads and app switches (saved on this device only) ---------- */
+const mkK=x=>'-mock'+x;const mkClear=x=>{try{localStorage.removeItem(KEY+mkK(x))}catch(e){}};
+const mkRng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const mkFp=qs=>{let h=0;const s=qs.map(q=>q.type+'|'+q.prompt+'|'+q.allParts.length).join('~');for(let i=0;i<s.length;i++)h=Math.imul(h,31)+s.charCodeAt(i)|0;return h};
+let mkRestore=null,mkTimer=0;
+const bmSeed=buildMock;buildMock=function(){const seed=mkRestore?mkRestore.seed:Math.floor(Math.random()*4294967296),R=Math.random;Math.random=mkRng(seed);try{bmSeed.apply(this,arguments)}finally{Math.random=R}state.mock.seed=seed};
+const mkFields=n=>n.matches('input,select')?[n]:[...n.querySelectorAll('input,select')];
+const mkRead=p=>{const n=el(p.id);if(!n)return null;if(p.kind==='lewis')return p.st;if(p.kind==='chk')return [...n.querySelectorAll('input:checked')].map(i=>+i.value);if(p.kind==='orbital'||p.kind==='obx')return [...n.querySelectorAll('.obox')].map(b=>b.textContent);if(p.kind==='dots')return [...n.querySelectorAll('.d')].map(d=>d.classList.contains('on')?1:0);if(p.kind==='mc'){const r=n.querySelector('input:checked');return r?+r.value:null}return mkFields(n).map(f=>f.value)};
+const mkWrite=(p,v)=>{const n=el(p.id);if(!n||v==null)return;if(p.kind==='lewis'){p.st=v;drawLw(p)}else if(p.kind==='chk')n.querySelectorAll('input').forEach(i=>{i.checked=v.includes(+i.value)});else if(p.kind==='orbital'||p.kind==='obx')n.querySelectorAll('.obox').forEach((b,i)=>{const x=v[i]||'';b.textContent=x;if(p.kind==='obx')b.setAttribute('aria-label',`${b.dataset.sub} orbital box: ${x==='↑↓'?'two electrons, paired':x==='↑'?'one electron, spin up':'empty'}`)});else if(p.kind==='dots')n.querySelectorAll('.d').forEach((d,i)=>d.classList.toggle('on',!!v[i]));else if(p.kind==='mc'){const r=n.querySelector(`input[value="${v}"]`);if(r){r.checked=true;r.closest('label').classList.add('pick')}}else{mkFields(n).forEach((f,i)=>{f.value=v[i]==null?'':v[i]});if(p.kind==='nuc'){const f=n.querySelector('input');if(f)f.dispatchEvent(new Event('input',{bubbles:true}))}}};
+function mkSave(){clearTimeout(mkTimer);const M=state.mock;if(!M||M.graded||M.seed==null||M.exam==null)return;if(!day&&!M.qs.some(q=>q.allParts.some(answered))){mkClear(M.exam);return}LS.set(mkK(M.exam),{v:1,seed:M.seed,fp:mkFp(M.qs),el:Date.now()-state.t0,dayEnd:day?day.end:0,a:M.qs.map(q=>q.allParts.map(mkRead))})}
+const mkSoon=e=>{if(e.target.closest&&e.target.closest('#mockBody')){clearTimeout(mkTimer);mkTimer=setTimeout(mkSave,120)}};['input','change','click','pointerup'].forEach(t=>document.addEventListener(t,mkSoon,true));
+window.addEventListener('pagehide',mkSave);document.addEventListener('visibilitychange',()=>{if(document.hidden)mkSave()});
+function mkLoad(x){const s=LS.get(mkK(x),null);if(!s||s.v!==1)return false;mkRestore=s;try{buildMock()}finally{mkRestore=null}state.mock.exam=x;const qs=state.mock.qs;if(mkFp(qs)!==s.fp||s.a.length!==qs.length){mkClear(x);buildMock();state.mock.exam=x;return true}qs.forEach((q,i)=>q.allParts.forEach((p,j)=>mkWrite(p,(s.a[i]||[])[j])));state.t0=Date.now()-(s.el||0);updateStatus();if(s.dayEnd){day={end:s.dayEnd,t:setInterval(tick,1000)};document.body.classList.add('exam-day');bar.querySelector('.ed-idle').hidden=true;bar.querySelector('.ed-live').hidden=false;tick()}if(state.mock&&!state.mock.graded)toast('Your exam is back where you left it');return true}
+const smOrig=showMock;showMock=function(){if((!state.mock||state.mock.exam!==state.exam)&&mkLoad(state.exam))return;smOrig()};
+const mkWrap=(id,done)=>{const b=el(id),o=b.onclick;b.onclick=function(){const m=state.mock;o.call(this);done(m)}};
+mkWrap('bNewMock',m=>{if(state.mock!==m)mkClear(state.exam)});mkWrap('edStart',m=>{if(state.mock!==m){mkClear(state.exam);mkSave()}});mkWrap('bGrade',()=>{if(state.mock&&state.mock.graded)mkClear(state.mock.exam)});
+const mkStart=()=>{if(state.mode!=='mock')return;const M=state.mock,used=M&&M.qs.some(q=>q.allParts.some(answered));if(LS.get(mkK(state.exam),null)&&!used)mkLoad(state.exam);else if(M&&M.seed==null&&!M.graded&&!used){const x=M.exam;buildMock();state.mock.exam=x==null?state.exam:x}};
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mkStart);else mkStart();
+
+window.RetakePlus={mkSave,mkLoad,minsOf,lewisData,LWPOOL,RDRAW,WX,get examDay(){return day},end};
 })();
