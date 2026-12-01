@@ -35,6 +35,32 @@ const ATTENDANCE_SHEET_ID = "";   // set in the live script, not in the public r
 const ATTENDANCE_GID = 1621423899;
 const DROP_DAYS = 30;   // no attendance scan in this many days = probably dropped
 
+// ---------- input safety (added 2026-11-13) ----------
+// Text from the form goes into the Sheet as plain text: a value starting with = + - @ would otherwise run as a
+// formula when written (a formula like IMPORTXML or IMAGE could send other students' rows to an outside site).
+function text_(v, max) {
+  let s = String(v == null ? "" : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max || 200);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return s;
+}
+// Cells copied from the Sign-Ups tab into Schedule/Roster: a stored '=... reads back as =..., so escape it again.
+const cells_ = data => data.map(r => r.map(c => typeof c === "string" && /^[=+\-@]/.test(c) ? "'" + c : c));
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const normId_ = v => String(v || "").replace(/\D/g, "").replace(/^0+/, "");
+// Find a student's existing row. A student ID already on file under a DIFFERENT email is refused, so nobody can
+// take over (move or cancel) another student's booking by typing that student's ID with their own email.
+// Changes through the same email are allowed (students fix typos and change days); the confirmation email goes to
+// that address, so the real owner always hears about a change.
+function findRow_(values, email, sid, emailCol, sidCol) {
+  let byEmail = -1, bySid = -1;
+  for (let i = 1; i < values.length; i++) {
+    if (byEmail < 0 && String(values[i][emailCol]).toLowerCase() === email) byEmail = i + 1;
+    if (bySid < 0 && sid && normId_(values[i][sidCol]) === sid) bySid = i + 1;
+  }
+  if (bySid > 0 && bySid !== byEmail) return { error: "That Student ID is already signed up with a different email. Use the email you signed up with the first time, or email Dr. Dan at " + LATE_NOTICE_TO + "." };
+  return { row: byEmail };
+}
+
 function sheet_() {
   const ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(SHEET_NAME);
@@ -74,17 +100,22 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents);
     if (d.form === "labpractical") return handleLab_(d);
     if (d.noRetake) { d.date = ""; d.request = false; d.noneWork = false; }
-    const sid = String(d.studentId || "").replace(/\D/g, "").replace(/^0+/, "");
-    const name = String(d.name || "").trim(), email = String(d.email || "").trim().toLowerCase();
+    const sid = normId_(d.studentId).slice(0, 12);
+    const name = text_(d.name, 100), email = String(d.email || "").trim().toLowerCase().slice(0, 120);
     if (!name || !email) return json_({ ok: false, error: "Name and email are required." });
+    if (!EMAIL_RE.test(email)) return json_({ ok: false, error: "That email doesn't look right. Check it and try again." });
+    if (["Exam 1", "Exam 2", "No retake", ""].indexOf(String(d.exam || "")) < 0) return json_({ ok: false, error: "Pick Exam 1 or Exam 2." });
+    if (d.date && !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(-E[12])?)?$/.test(String(d.date))) return json_({ ok: false, error: "Pick a day from the calendar." });
+    if (d.start && !/^\d{2}:\d{2}$/.test(String(d.start))) return json_({ ok: false, error: "Pick a time from the list." });
+    ["section", "dateLabel", "window", "when"].forEach(k => d[k] = text_(d[k], 120));
+    d.alternatives = text_(d.alternatives, 300); d.availability = text_(d.availability, 600); d.notes = text_(d.notes, 1000); d.exam = text_(d.exam, 20);
 
     const sh = sheet_();
     const values = sh.getDataRange().getValues();
     // Same email signs up again = replace their old row (lets students change their day)
-    let rowIndex = -1;
-    for (let i = 1; i < values.length; i++) {
-      if (String(values[i][2]).toLowerCase() === email || (sid && String(values[i][14]).replace(/\D/g, "").replace(/^0+/, "") === sid)) { rowIndex = i + 1; break; }
-    }
+    const found = findRow_(values, email, sid, 2, 14);
+    if (found.error) return json_({ ok: false, error: found.error });
+    const rowIndex = found.row;
 
     const date = String(d.date || "");
     const walkIn = date.length > 10 && !!WALK_IN_DAYS[date.slice(0, 10)];
@@ -129,7 +160,8 @@ function doPost(e) {
       "Exam: " + d.exam + "\n" +
       "Lab section: " + d.section + "\n" +
       "When: " + when + "\n\n" +
-      "Need to change your day? Fill out the sign-up form again with this same email.\n\n- Dr. Dan";
+      "Need to change your day? Fill out the sign-up form again with this same email.\n" +
+      (rowIndex > 0 ? "This replaced your earlier sign-up. If you didn't make this change, email Dr. Dan right away at " + LATE_NOTICE_TO + ".\n" : "") + "\n- Dr. Dan";
     if (SEND_STUDENT_EMAIL) { try { MailApp.sendEmail(email, "CHEM 3A exam retake sign-up", body); } catch (err) {} }
     if (NOTIFY_ME) { try { MailApp.sendEmail(NOTIFY_ME, "Retake sign-up: " + name, body + "\n\nNotes: " + (d.notes || "-") + "\nAvailability: " + (d.availability || "-")); } catch (err) {} }
 
@@ -146,7 +178,8 @@ function doPost(e) {
     // with the attendance sheet can never break a student's sign-up.
     return json_({ ok: true, counts: counts_(sh) });
   } catch (err) {
-    return json_({ ok: false, error: "Server error: " + err });
+    console.error(err);   // details stay in the Apps Script log; the student sees a plain message
+    return json_({ ok: false, error: "Something went wrong saving your sign-up. Try again in a minute, or email Dr. Dan." });
   } finally {
     lock.releaseLock();
   }
@@ -186,7 +219,7 @@ function buildSchedule_(sh) {
       r[0] instanceof Date ? Utilities.formatDate(r[0], "America/Los_Angeles", "M/d h:mm a") : r[0]]);
   });
   if (!rows.length) data.push(["No sign-ups yet.", "", "", "", "", "", ""]);
-  out.getRange(1, 1, data.length, 7).setValues(data);
+  out.getRange(1, 1, data.length, 7).setValues(cells_(data));
   out.getRange(1, 1).setFontSize(14).setFontWeight("bold");
   out.getRange(2, 1).setFontColor("#646c82");
   heads.forEach(h => {
@@ -269,7 +302,7 @@ function buildRoster_(sh) {
     data.push(["", "", "", "", "", "", "", "", ""], ["Sign-ups not matched to the attendance sheet (check the name or ID)", "", "", "", "", "", "", "", ""]);
     extra.forEach(r => data.push(["✓", r[1], r[14], r[3], r[13] === "No retake" ? "No retake" : r[4], r[13] === "No retake" ? "" : String(r[6] || "") + (r[7] ? ", " + r[7] : ""), r[13], "", ""]));
   }
-  out.getRange(1, 1, data.length, 9).setValues(data);
+  out.getRange(1, 1, data.length, 9).setValues(cells_(data));
   out.getRange(1, 1).setFontSize(14).setFontWeight("bold");
   out.getRange(4, 1, 1, 9).setBackground("#23776c").setFontColor("#ffffff").setFontWeight("bold");
   out.setFrozenRows(4);
@@ -313,16 +346,19 @@ function labCounts_(sh) {
 }
 
 function handleLab_(d) {
-  const name = String(d.name || "").trim(), email = String(d.email || "").trim().toLowerCase();
-  const sid = String(d.studentId || "").replace(/\D/g, "").replace(/^0+/, "");
+  const name = text_(d.name, 100), email = String(d.email || "").trim().toLowerCase().slice(0, 120);
+  const sid = normId_(d.studentId).slice(0, 12);
   if (!name || !email) return json_({ ok: false, error: "Name and email are required." });
+  if (!EMAIL_RE.test(email)) return json_({ ok: false, error: "That email doesn't look right. Check it and try again." });
+  ["lab", "day", "time", "room"].forEach(k => d[k] = text_(d[k], 120)); d.notes = text_(d.notes, 1000);
   const sh = labSheet_();
   const values = sh.getDataRange().getValues();
-  let rowIndex = -1;
-  for (let i = 1; i < values.length; i++) {
-    if (String(values[i][2]).toLowerCase() === email || (sid && String(values[i][3]).replace(/\D/g, "").replace(/^0+/, "") === sid)) { rowIndex = i + 1; break; }
-  }
+  const found = findRow_(values, email, sid, 2, 3);
+  if (found.error) return json_({ ok: false, error: found.error });
+  const rowIndex = found.row;
   const slot = d.conflict ? "" : String(d.date || "");
+  if (slot && !/^LP-\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(slot)) return json_({ ok: false, error: "Pick a start time from the list." });
+  if (slot && Utilities.parseDate(slot.slice(3).replace("T", " "), "America/Los_Angeles", "yyyy-MM-dd HH:mm").getTime() < Date.now()) return json_({ ok: false, error: "That start time has already passed." });
   if (slot) {
     const c = labCounts_(sh);
     const mine = rowIndex > 0 && String(values[rowIndex - 1][7]) === slot ? 1 : 0;
@@ -340,6 +376,7 @@ function handleLab_(d) {
       "Lab: " + d.lab + "\nWhen: " + d.day + ", starting at " + d.time + "\nWhere: " + (d.room || "NS-339") + "\n\n" +
       "Be there 10 minutes early, ready to go:\n  - Goggles and lab coat ON\n  - Calculator in your pocket\n  - A pen and a pencil\n\n" +
       "Need to change your time? Fill out the lab practical form again with this same email.\n" +
+      (rowIndex > 0 ? "This replaced your earlier lab practical sign-up. If you didn't make this change, email Dr. Dan right away.\n" : "") +
       "Schedule conflict? Email Dr. Dan as soon as possible at dk021@fresnocitycollege.edu.\n\n- Dr. Dan";
   try { MailApp.sendEmail(email, "CHEM 3A lab practical sign-up", body); } catch (err) {}
   if (d.conflict && LATE_NOTICE_TO) {
@@ -376,7 +413,7 @@ function buildLabSchedule_(sh) {
     list.forEach(r => data.push([r[1], r[3], r[2], r[9]]));
   });
   if (!rows.length) data.push(["No sign-ups yet.", "", "", ""]);
-  out.getRange(1, 1, data.length, 4).setValues(data);
+  out.getRange(1, 1, data.length, 4).setValues(cells_(data));
   out.getRange(1, 1).setFontSize(14).setFontWeight("bold");
   heads.forEach(h => {
     out.getRange(h, 1, 1, 4).setBackground("#6b3fd1").setFontColor("#ffffff").setFontWeight("bold");

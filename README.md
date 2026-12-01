@@ -12,9 +12,15 @@ Single file: `index.html` (no build step). Art made in ChatGPT goes in `assets/`
 
 Game design and chemistry by ItsDrDan. AI (Claude by Anthropic) helped write the code.
 
+## Tests
+
+`cd tools/check && npm install && npm test` checks every question generator against independent chemistry (`chem.js`), the graders, both mock exams, the Train/Weak Spots flow, and the sign-up backend against a fake Google Sheet with synthetic students. GitHub Actions runs it on every push (`.github/workflows/check.yml`). See `tools/check/README.md`. In the browser console, `selfTest()` still works.
+
 ## Retake sign-up
 
 `signup.html` is the retake sign-up form (name, email, lab section, Exam 1 or 2, a day from Mon/Wed/Fri office hours Nov 16 – Dec 4, or a finals-week request). Sign-ups save to a Google Sheet through the Apps Script in `signup-apps-script.gs`; paste its web app URL into `CONFIG.scriptUrl` at the top of `signup.html`.
+
+**Updating the Apps Script:** paste `signup-apps-script.gs` into the script editor, but keep the live `ATTENDANCE_SHEET_ID` (it is blank in this public repo), then Deploy > Manage deployments > edit > New version. The script refuses a Student ID already on file under a different email, stores all form text as plain text (no formulas), and validates fields server-side.
 
 ## CHEM 1A retake sign-up
 

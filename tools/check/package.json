@@ -1,0 +1,11 @@
+{
+  "name": "retakeprep-check",
+  "private": true,
+  "description": "Regression check for Exam Retake Prep (run: npm install, then npm test)",
+  "scripts": {
+    "test": "node check.js && node signup-test.js"
+  },
+  "dependencies": {
+    "jsdom": "^24.0.0"
+  }
+}

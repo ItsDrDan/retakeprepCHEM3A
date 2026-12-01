@@ -132,8 +132,9 @@ input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 
       <textarea id="avail" placeholder="Example: Tuesdays after 3 PM, or Thursday mornings"></textarea>
     </div>
 
-    <label class="f" for="notes">Anything else I should know? <span class="opt">(optional, e.g. DSPS extra time)</span></label>
-    <textarea id="notes" style="min-height:60px"></textarea>
+    <label class="f" for="notes">Anything else I should know? <span class="opt">(optional, e.g. "DSPS extra time")</span></label>
+    <textarea id="notes" style="min-height:60px" maxlength="1000" aria-describedby="notesPriv"></textarea>
+    <p class="opt" id="notesPriv" style="margin:4px 0 0;font-size:13px">If you use DSPS testing accommodations, just write "DSPS." Please don't type medical or disability details here; your DSPS letter covers that.</p>
   </section>
 
   <div class="err hidden" id="err" role="alert"></div>
