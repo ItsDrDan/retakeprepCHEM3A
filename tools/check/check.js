@@ -246,10 +246,19 @@ for (const bad of ['{', 'null', '[]', '"x"', '{"xp":"a","badges":null}']) {
   d.querySelector('[data-m="mock"]').click(); const M = S.mock; const q0 = M.qs[0]; d.getElementById(q0.allParts[0].id).value = '3';
   Y.window.confirm = () => false; d.querySelector('.exam-card[data-e="2"]').click(); ok(S.exam === 1 && S.mock === M, 'mock', 'switching exams threw away a mock in progress');
   click('bGrade'); ok(!M.graded, 'mock', 'grade ran without confirmation');
-  Y.window.confirm = () => true; click('bGrade'); ok(M.graded && /About this score/.test($('result').textContent), 'mock', 'graded mock missing the score note');
+  const T = []; Y.window.ddTrack = o => T.push(o);
+  Y.window.confirm = () => true; click('bGrade');
+  ok(T.length === M.qs.length && T.filter(t => t.slip === 'blank').length === M.qs.length - 1 && T[0].slip !== 'blank' && T.every(t => t.mode === 'Mock Exam'), 'track', 'mock exam should log unanswered questions as blank, not wrong: ' + JSON.stringify(T.slice(0, 3))); ok(M.graded && /About this score/.test($('result').textContent), 'mock', 'graded mock missing the score note');
   ok(!Y.errors.length, 'train', 'page errors: ' + Y.errors.join(' | '));
 }
 
+// student-typed answers that are right but written a little differently
+{
+  const F = (raw, ans) => X.gradeFormula(raw, ans, true).score;
+  ok(F('HCl(aq)', 'HCl') === 1 && F('H2SO4 (aq)', 'H2SO4') === 1 && F('NaCl(s)', 'NaCl') === 1 && F('H2O(l)', 'H2O') === 1 && F('O2(g)', 'O2') === 1, 'grader', 'state labels like (aq) should not make a correct formula wrong');
+  ok(F('Ca(NO3)2(aq)', 'Ca(NO3)2') === 1 && F('Cu(OH)2(s)', 'Cu(OH)2') === 1, 'grader', 'state label after a polyatomic group');
+  ok(X.gradeText('hydrochloric acid (aq)', ['hydrochloric acid']).score === 1, 'grader', 'acid name with (aq) should count');
+}
 console.log(`${checks} checks, ${TYPES.length} generators × ${N}, ${X.BANK_SNAPSHOT.length} bank items`);
 if (process.env.NOTES) for (const t in notes) console.log('  sf', t, [...notes[t]].join('; '));
 if (fails.length) { console.log(`\n${fails.length} FAIL${fails.length > 1 ? 'S' : ''}:`); fails.forEach(f => console.log(' ✗ ' + f)); process.exit(1); }
