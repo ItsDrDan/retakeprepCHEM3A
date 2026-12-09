@@ -259,6 +259,8 @@ for (const bad of ['{', 'null', '[]', '"x"', '{"xp":"a","badges":null}']) {
   ok(F('Ca(NO3)2(aq)', 'Ca(NO3)2') === 1 && F('Cu(OH)2(s)', 'Cu(OH)2') === 1, 'grader', 'state label after a polyatomic group');
   ok(X.gradeText('hydrochloric acid (aq)', ['hydrochloric acid']).score === 1, 'grader', 'acid name with (aq) should count');
 }
+/* units typed after the number, including units with powers (s⁻¹, s^-1, 1/s, J·s) */
+for (const [u, v] of [['5.64 × 10^14 s^-1',5.64e14],['5.64 × 10^14 s⁻¹',5.64e14],['5.64×10^14s^-1',5.64e14],['5.64 x 10^14 1/s',5.64e14],['3.46 × 10^6 m s^-1',3.46e6],['6.02 x 10^23 mol^-1',6.02e23],['6.626e-34 J s',6.626e-34],['6.626 × 10^-34 J·s',6.626e-34],['2.70 g/cm^3',2.7],['2.0 × 10⁻³ mol',2e-3],['-92 kJ/mol',-92],['1.5E-4 M',1.5e-4],['6.02x10^23',6.02e23],['12.30 mL',12.3],['40.0%',40]]) { checks++; const got = X.numVal(X.stripUnit(u)); if (!(Math.abs(got - v) <= Math.abs(v) * 1e-9)) fails.push(`unit: ${u} read as ${got}`); }
 console.log(`${checks} checks, ${TYPES.length} generators × ${N}, ${X.BANK_SNAPSHOT.length} bank items`);
 if (process.env.NOTES) for (const t in notes) console.log('  sf', t, [...notes[t]].join('; '));
 if (fails.length) { console.log(`\n${fails.length} FAIL${fails.length > 1 ? 'S' : ''}:`); fails.forEach(f => console.log(' ✗ ' + f)); process.exit(1); }
