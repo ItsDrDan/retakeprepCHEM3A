@@ -97,3 +97,7 @@ body.exam-day .stat:has(#clock){display:none}
 /* leave room beside the mock exam Grade bar for the feedback button */
 @media(max-width:900px){#mock .sticky{margin-right:48px}}
 @media(max-width:700px){#bGrade i{display:none}#bGrade{white-space:nowrap}}
+
+/* wide screens: the open calculator or book must not cover the mock exam's Grade bar (in Canvas the panels sit in the page, so no shift there) */
+@media(min-width:701px){html:not(.dd-autosize) body.book-open #mock .sticky{margin-right:max(0px,calc(550px - max(0px,(100vw - 1100px)/2)))}html:not(.dd-autosize) body.calc-open #mock .sticky{margin-right:max(0px,calc(334px - max(0px,(100vw - 1100px)/2)))}}
+@media(min-width:1250px){html:not(.dd-autosize) body.calc-open.book-open #mock .sticky{margin-right:max(0px,calc(902px - max(0px,(100vw - 1100px)/2)))}}
