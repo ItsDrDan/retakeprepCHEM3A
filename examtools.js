@@ -334,10 +334,14 @@ function addVideos(){document.querySelectorAll('.q').forEach(b=>{const w=b.query
 new MutationObserver(addVideos).observe(el('train').parentNode,{childList:true,subtree:true});
 
 /* ---------- Exam Day ---------- */
-const minsOf=e=>EXAMS[e].mins||(is1A?90:{1:60,2:90}[e]);
+/* ♿ extended time (equity audit 2026-12-15): standard, 1.5× or 2× the exam's minutes, so DSPS students practice at their
+   approved limit. Kept on this device in dd-time-x (shared with the other Dr. Dan games that offer it). */
+const TXS=[1,1.5,2];let tX=(()=>{try{const v=+localStorage.getItem('dd-time-x');return TXS.includes(v)?v:1}catch(e){return 1}})();
+const minsOf=e=>Math.round(tX*(EXAMS[e].mins||(is1A?90:{1:60,2:90}[e])));
 let day=null;const fmtT=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-const bar=document.createElement('div');bar.id='edBar';bar.innerHTML='<div class="ed-idle"><button class="btn primary" id="edStart">Start Exam Day</button><small>Exam Day is timed, with no hints. You get only the Book and Calc.</small></div><div class="ed-live" hidden role="timer" aria-live="off"><b id="edClock"></b><span>Exam Day. Grade when you finish.</span></div>';
+const bar=document.createElement('div');bar.id='edBar';bar.innerHTML='<div class="ed-idle"><button class="btn primary" id="edStart">Start Exam Day</button><small>Exam Day is timed, with no hints. You get only the Book and Calc.</small><span class="ed-tx" role="radiogroup" aria-label="Exam time">'+TXS.map(x=>'<button type="button" role="radio" data-tx="'+x+'" aria-checked="'+(x===tX)+'">'+(x===1?'Standard time':'♿ '+x+'× time')+'</button>').join('')+'</span></div><div class="ed-live" hidden role="timer" aria-live="off"><b id="edClock"></b><span>Exam Day. Grade when you finish.</span></div>';
 const jump=el('jump');jump.parentNode.insertBefore(bar,jump);
+bar.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>{tX=+b.dataset.tx;try{localStorage.setItem('dd-time-x',tX)}catch(e){}bar.querySelectorAll('[data-tx]').forEach(x=>x.setAttribute('aria-checked',x===b))});
 const end=()=>{if(day){clearInterval(day.t);day=null}document.body.classList.remove('exam-day');bar.querySelector('.ed-idle').hidden=false;bar.querySelector('.ed-live').hidden=true};
 function tick(){if(!day)return;const left=Math.max(0,Math.ceil((day.end-Date.now())/1000));el('edClock').textContent=fmtT(left);el('edClock').classList.toggle('low',left<=300);if(left===300)toast('5 minutes left');if(left<=0){const c=window.confirm;window.confirm=()=>true;try{toast("Time's up. Grading your exam.");el('bGrade').click()}finally{window.confirm=c}}}
 el('edStart').onclick=()=>{const ex=EXAMS[state.exam];if(!confirm(`Start a timed ${ex.name}? You have ${minsOf(state.exam)} minutes. The clock keeps running until you grade it.`))return;buildMock();state.mock.exam=state.exam;day={end:Date.now()+minsOf(state.exam)*60000,t:setInterval(tick,1000)};document.body.classList.add('exam-day');bar.querySelector('.ed-idle').hidden=true;bar.querySelector('.ed-live').hidden=false;tick();el('mock').scrollIntoView({block:'start'})};

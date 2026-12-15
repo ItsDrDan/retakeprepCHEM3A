@@ -80,6 +80,7 @@ table.ex input.ans{min-width:90px;width:100%;min-height:40px;font-size:15px;padd
 table.ex .nucin .az input.ans,.nucin .az input{width:46px;min-width:46px;height:26px}table.ex .nucin input.sy,.nucin input.sy{width:52px;min-width:52px;height:46px;font-size:22px;font-weight:700;font-family:var(--serif)}table.ex .nucin input.ch,.nucin input.ch{width:40px;min-width:40px;height:26px;align-self:flex-start}.nucin{flex-wrap:nowrap;white-space:nowrap}table.ex td:has(.nucin){text-align:left}
 .nucin .prev{margin-left:8px;display:inline-flex;align-items:center;gap:8px;color:var(--muted)}.nucin .prev small{font-family:var(--font);font-size:12px;font-weight:800}
 .calc{display:none;font-size:13px;font-weight:800;color:var(--mint-ink);background:var(--mint);border-radius:999px;padding:3px 10px;margin-left:6px}.calc.on{display:inline-block}
+button.switch{font-family:inherit;color:inherit;min-height:36px}/* Smart typing is a real button with role=switch (equity audit 2026-12-15: keyboard + screen readers) */
 .switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:800;font-size:13.5px;background:#fff;border:1px solid var(--line2);border-radius:999px;padding:6px 12px 6px 8px;box-shadow:var(--shadow);user-select:none}.switch i{width:34px;height:20px;border-radius:999px;background:#cfd4e3;position:relative;transition:.15s;flex:none}.switch i:after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 3px #0003}.switch.on i{background:var(--c3A)}.switch.on i:after{left:16px}
 .weq{display:inline-flex;flex-direction:column;align-items:center;gap:2px;margin:2px 4px;vertical-align:middle}.weq input.co{width:52px;min-width:52px}.weq input.fo{width:120px;min-width:120px;font-size:16px;font-family:var(--font)}.weq small{font-size:11.5px;font-family:var(--font);color:var(--faint);max-width:130px;line-height:1.15}.weqrow b{margin:0 2px;vertical-align:middle}
 .fb{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:15px}
@@ -196,7 +197,7 @@ table.ex.stack td:first-child::before{content:none}table.ex.stack td:first-child
   <div class="tb-brand"><span class="logo" id="logoSlot"></span><span>Exam Retake Prep</span></div>
   <span class="chip">CHEM 3A</span><span class="chip priv">Private • for Dr. Dan's students</span>
   <span class="spacer"></span>
-  <label class="switch" id="smartSw" title="Formulas get subscripts as you type (H2O → H₂O), ^ and E make superscripts (1.5E4 → 1.5×10⁴), * becomes ×, and typed math shows its value."><i></i><span>Smart typing</span></label>
+  <button type="button" class="switch" id="smartSw" role="switch" aria-checked="false" title="Formulas get subscripts as you type (H2O → H₂O), ^ and E make superscripts (1.5E4 → 1.5×10⁴), * becomes ×, and typed math shows its value."><i aria-hidden="true"></i><span>Smart typing</span></button>
   <span class="pill" id="jChip">Level 1 • 0 XP</span>
  </div>
  <p class="lead">Practice for your retake. Work each problem on paper like the real exam, then type your final answer here.</p>
@@ -934,7 +935,7 @@ window.selfTest=function(n=40){const fails=[];const host=document.createElement(
  host.remove();REC=LS.get('-rec',{});console.log(fails.length?fails:'all generators pass');return fails};
 
 /* ---- smart toggle ---- */
-$('smartSw').classList.toggle('on',SMART);$('smartSw').onclick=()=>{SMART=!SMART;LS.set('-smart',SMART);$('smartSw').classList.toggle('on',SMART);toast(SMART?'Smart typing on: H2O → H₂O, 1.5E4 → 1.5×10⁴':'Smart typing off')};
+$('smartSw').classList.toggle('on',SMART);$('smartSw').setAttribute('aria-checked',!!SMART);$('smartSw').onclick=()=>{SMART=!SMART;LS.set('-smart',SMART);$('smartSw').classList.toggle('on',SMART);$('smartSw').setAttribute('aria-checked',!!SMART);toast(SMART?'Smart typing on: H2O → H₂O, 1.5E4 → 1.5×10⁴':'Smart typing off')};
 /* ---- boot ---- */
 document.querySelectorAll('[data-ic]').forEach(e=>e.outerHTML=ic(e.dataset.ic));$('logoSlot').innerHTML=`<img src="assets/mascot/idle.webp" alt="" style="width:100%;height:100%;object-fit:contain" onerror="this.parentNode.innerHTML=ICONS.logo">`;
 buildModes();renderJ();show();
