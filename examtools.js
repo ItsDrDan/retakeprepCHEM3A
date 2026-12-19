@@ -349,7 +349,9 @@ function tick(){if(!day)return;const left=Math.max(0,Math.ceil((day.end-Date.now
 el('edStart').onclick=()=>{const ex=EXAMS[state.exam];if(!confirm(`Start a timed ${ex.name}? You have ${minsOf(state.exam)} minutes. The clock keeps running until you grade it.`))return;buildMock();state.mock.exam=state.exam;day={end:Date.now()+minsOf(state.exam)*60000,t:setInterval(tick,1000)};document.body.classList.add('exam-day');bar.querySelector('.ed-idle').hidden=true;bar.querySelector('.ed-live').hidden=false;tick();mtSet();if(window.ddView)ddView.reveal(el('mock'),{block:'start'});else el('mock').scrollIntoView({block:'start'})};
 document.addEventListener('visibilitychange',tick);
 document.addEventListener('click',e=>{if(!day)return;const t=e.target.closest&&e.target.closest('.mode,.exam-card,#bNewMock');if(t){e.preventDefault();e.stopPropagation();toast('Finish and grade your exam first')}},true);
-const gr=el('bGrade').onclick;el('bGrade').onclick=function(){gr.call(this);if(state.mock&&state.mock.graded)end()};
+/* the video and example boxes are added by MutationObservers after the grade code runs, and end() shows the Exam Day bar again:
+   both move the result down, so show it once they are in */
+const gr=el('bGrade').onclick;el('bGrade').onclick=function(){gr.call(this);if(state.mock&&state.mock.graded){end();addVideos();addExamples();if(window.ddView)ddView.reveal(el('result'),{block:'start'})}};
 
 /* ---------- Lewis drawing inside mock exams (same question slot, same points) ---------- */
 const RDRAW=[['NO₃⁻','N','O O O',-1,[[2,1,1]],3],['CO₃²⁻','C','O O O',-2,[[2,1,1]],3],['NO₂⁻','N','O O',-1,[[2,1]],2],['O₃','O','O O',0,[[2,1]],2]];
