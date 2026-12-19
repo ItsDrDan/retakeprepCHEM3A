@@ -168,7 +168,10 @@ $("#times").addEventListener("change", () => { $("#conflict").checked = false; $
 async function loadCounts(){
   try { const j = await fetch(CONFIG.scriptUrl + "?form=labpractical").then(r => r.json()); counts = j.counts || {}; drawTimes(); } catch (e) {}
 }
-function fail(msg, el){ const e = $("#err"); e.textContent = msg; e.classList.remove("hidden"); (el || e).scrollIntoView({behavior:"smooth", block:"center"}); }
+/* only the sign-up script's own JSON messages reach the student; a network failure or an error page gets a plain message */
+function sheetErr(m){ const x = new Error(String(m || "Something went wrong.")); x.fromSheet = true; return x; }
+function failMsg(err){ return err && err.fromSheet ? err.message.trim().replace(/([^.!?])$/, "$1.") : "Couldn't reach the sign-up sheet. Your sign-up was NOT saved."; }
+function fail(msg, el){ const e = $("#err"); e.textContent = msg; e.classList.remove("hidden"); if (window.ddView) ddView.reveal(el || e, {block:"center"}); else (el || e).scrollIntoView({behavior:"smooth", block:"center"}); }
 
 $("#form").addEventListener("submit", async e => {
   e.preventDefault(); $("#err").classList.add("hidden");
@@ -187,10 +190,10 @@ $("#form").addEventListener("submit", async e => {
   const btn = $("#submit"); btn.disabled = true; btn.textContent = "Signing you up…";
   try {
     const j = await fetch(CONFIG.scriptUrl, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(d) }).then(r => r.json());
-    if (!j.ok) { if (j.counts) { counts = j.counts; drawTimes(); } throw new Error(j.error || "Something went wrong."); }
+    if (!j.ok) { if (j.counts) { counts = j.counts; drawTimes(); } throw sheetErr(j.error); }
     showDone(d, l, t);
   } catch (err) {
-    fail((err.message || "Couldn't reach the sign-up sheet.") + " Try again, or email Dr. Dan.");
+    fail(failMsg(err) + " Try again, or email Dr. Dan.");
   } finally { btn.disabled = false; btn.textContent = "Sign Up"; }
 });
 
