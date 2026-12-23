@@ -133,7 +133,7 @@ for (let i = 0; i < N; i++) {
     const q = make(t); const p = q.parts[0]; const pr = strip(q.prompt);
     const pr2 = pr.replace(/\b\d+ mg (?=[\w ]+ tablets)/, '').replace(/\b(100|0) °C/g, '');
     const given = [...pr2.matchAll(/(?<![\w.])([\d.,]+(?: × 10\^?-?\d+)?)\s*(g|mol|mL|L|µL|µg|nm|cm|mm|kg|mg|km|m|J|°C|molecules|g\/mL)\b/g)].map(m => m[1]).filter(s => !/^0\.?$/.test(s));
-    if (p.sf != null && given.length) { const lim = Math.min(...given.map(s => C.sigFigsOf(s.replace(/ × 10.*$/, '')))); (notes[t] = notes[t] || new Set()).add(`${p.sf} vs given ${lim}`); ok(p.sf <= lim || t === 'pctComp' || t === 'molToParticles' && /mol\b/.test(pr) && lim >= 4, t, `answer wants ${p.sf} sf but a given value has only ${lim}: ${pr.slice(0, 90)}`); }
+    if (p.sf != null && given.length) { const lim = Math.min(...given.map(s => C.sigFigsOf(s.replace(/ × 10.*$/, '')))); (notes[t] = notes[t] || new Set()).add(`${p.sf} vs given ${lim}`); ok(p.sf <= lim || t === 'heatMulti' && p.sf <= lim + 1 /* a sum can gain a digit */ || t === 'pctComp' || t === 'molToParticles' && /mol\b/.test(pr) && lim >= 4, t, `answer wants ${p.sf} sf but a given value has only ${lim}: ${pr.slice(0, 90)}`); }
   }
 }
 function numOf(s) { return X.numVal(strip(s).replace(/ mg\/dose$/, '')); }
