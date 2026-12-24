@@ -1,11 +1,11 @@
 /* Exam tools: floating reference Book and TI-36X Pro-style practice calculator (same calculator as the Algebra Trainer). */
 const Calc=(()=>{
 /* ---------- entry model ----------
-   list of tokens: {t:'c',v} char/operator, {t:'f',v:'ln'|'log'|'√'} function with "(",
+   list of tokens: {t:'c',v} char/operator, {t:'f',v:'ln'|'log'} function with "(", {t:'rad',e:[]} square root (▶ leaves it, no ")"),
    {t:'frac',n:[],d:[]}, {t:'pow',e:[]} (superscript on the thing before it), {t:'base',b:'e'|'10',e:[]} */
 let entry=[],frames=[{list:entry,i:0}],hist=[],ans=0,second=false,last=null,lastTok=null,fresh=true,showFrac=false,err=null;
 const top=()=>frames[frames.length-1];
-const slotsOf=t=>t.t==='frac'?['n','d']:t.t==='pow'||t.t==='base'?['e']:[];
+const slotsOf=t=>t.t==='frac'?['n','d']:t.t==='pow'||t.t==='base'||t.t==='rad'?['e']:[];
 function reset(){entry=[];frames=[{list:entry,i:0}];err=null}
 function ins(tok){const f=top();f.list.splice(f.i,0,tok);f.i++;const s=slotsOf(tok);if(s.length)frames.push({list:tok[s[0]],i:0,tok,slot:s[0],at:f.i-1});return tok}
 function exitRight(){if(frames.length<2)return false;const fr=frames.pop();top().i=fr.at+1;return true}
@@ -33,6 +33,7 @@ function lex(list){const out=[];let i=0;
    else if(v==='π')out.push({k:'val',v:Math.PI});else if(v==='ans')out.push({k:'val',v:ans});else throw new CalcErr('SYNTAX')}
   else if(t.t==='f')out.push({k:'fn',v:t.v});
   else if(t.t==='frac'){const n=value(t.n),d=value(t.d);if(d===0)throw new CalcErr('DIVIDE BY 0');out.push({k:'val',v:n/d})}
+  else if(t.t==='rad'){const x=value(t.e);if(x<0)throw new CalcErr('DOMAIN');out.push({k:'val',v:Math.sqrt(x)})}
   else if(t.t==='pow')out.push({k:'powt',v:value(t.e)});
   else if(t.t==='base')out.push({k:'val',v:Math.pow(t.b==='e'?Math.E:10,value(t.e))})}
  return out}
@@ -47,7 +48,7 @@ function parseTokens(T){let i=0;const pk=()=>T[i];
  function prim(){const t=T[i++];if(!t)throw new CalcErr('SYNTAX');
   if(t.k==='val')return t.v;
   if(t.k==='lp'){const v=add();if(pk()&&pk().k==='rp')i++;return v}
-  if(t.k==='fn'){const x=add();if(pk()&&pk().k==='rp')i++;if(t.v==='√'){if(x<0)throw new CalcErr('DOMAIN');return Math.sqrt(x)}if(x<=0)throw new CalcErr('DOMAIN');return t.v==='ln'?Math.log(x):Math.log10(x)}
+  if(t.k==='fn'){const x=add();if(pk()&&pk().k==='rp')i++;if(x<=0)throw new CalcErr('DOMAIN');return t.v==='ln'?Math.log(x):Math.log10(x)}
   throw new CalcErr('SYNTAX')}
  const v=add();if(i<T.length){if(T[i].k==='rp'){throw new CalcErr('SYNTAX')}throw new CalcErr('SYNTAX')}return v}
 function evaluate(list){const v=value(list);if(!isFinite(v)||isNaN(v))throw new CalcErr('OVERFLOW');return v}
@@ -67,6 +68,7 @@ function rList(list,cur){let h='';list.forEach((t,k)=>{if(cur&&cur.list===list&&
 function rTok(t,cur){if(t.t==='c'){const m={'⁻':'<span class="ng">-</span>','E':'<span class="ee">E</span>','²':'<sup>2</sup>','⁻¹':'<sup>-1</sup>','ans':'ans'};return m[t.v]!=null?m[t.v]:esc(t.v)}
  if(t.t==='f')return t.v+'(';
  if(t.t==='frac')return'<span class="mf"><span>'+rList(t.n,cur)+'</span><b></b><span>'+rList(t.d,cur)+'</span></span>';
+ if(t.t==='rad')return'√<span class="rd">'+rList(t.e,cur)+'</span>';
  if(t.t==='pow')return'<sup class="ms">'+rList(t.e,cur)+'</sup>';
  return(t.b==='e'?'e':'10')+'<sup class="ms">'+rList(t.e,cur)+'</sup>'}
 function rFrac(f){return'<span class="mf"><span>'+(f[0]<0?'⁻':'')+Math.abs(f[0])+'</span><b></b><span>'+f[1]+'</span></span>'}
@@ -88,7 +90,7 @@ function press(k){
  else if(k==='neg'){if(s2)ins({t:'c',v:'ans'});else ins({t:'c',v:'⁻'})}
  else if(k==='ee')ins({t:'c',v:'E'});
  else if(k==='pi')ins({t:'c',v:'π'});
- else if(k==='sq'){if(s2)lastTok=ins({t:'f',v:'√'});else ins({t:'c',v:'²'})}
+ else if(k==='sq'){if(s2)ins({t:'rad',e:[]});else ins({t:'c',v:'²'})}
  else if(k==='pow'){if(s2)ins({t:'c',v:'⁻¹'});else{const fr=top();if(fr.tok&&fr.tok.t==='pow'){if(!fr.tok.e.length){frames.pop();const pf=top();pf.list.splice(fr.at,1);pf.i=fr.at}else exitRight()}else ins({t:'pow',e:[]})}}
  else if(k==='lnlog'){const f=top();if(prevLast==='lnlog'&&lastTok&&f.list[f.i-1]===lastTok&&lastTok.t==='f'){lastTok.v=lastTok.v==='ln'?'log':'ln'}else lastTok=ins({t:'f',v:'ln'})}
  else if(k==='expk'){const f=top();if(prevLast==='expk'&&lastTok&&f.tok===lastTok&&!lastTok.e.length){lastTok.b=lastTok.b==='e'?'10':'e'}else lastTok=ins({t:'base',b:'e',e:[]})}
@@ -124,7 +126,7 @@ function mount(el,cb){root=el;onAns=cb;
  let keys='';KEYS.forEach(k=>{if(k===null){keys+=pad;return}
   const lab=k[0]==='frac'?FRAC_ICON:k[1];keys+='<div class="kc"><small>'+(k[2]||'&nbsp;')+'</small><button type="button" class="'+k[3]+'" data-k="'+k[0]+'" aria-label="'+(NAMES[k[0]]||k[0])+'"'+(k[3]==='off'?' disabled title="Not used in this game"':'')+'>'+lab+'</button></div>'});
  el.innerHTML='<div class="tcalc"><div class="tcalc-brand"><b>Practice calculator</b><span>TI-36X Pro-style keys</span></div><div class="lcd" aria-live="polite"><div class="ind" id="cInd"></div><div class="scr" id="cScr"></div></div><div class="keys">'+keys+'</div>'+
-  '<div class="tcalc-foot"><button type="button" class="btn" id="cUse">↧ Put ans in my answer</button></div></div>';
+  '<div style="font-size:.72rem;color:#9aa3b5;margin-top:6px;line-height:1.35">Press ▶ to leave a root, exponent or fraction.</div><div class="tcalc-foot"><button type="button" class="btn" id="cUse">↧ Put ans in my answer</button></div></div>';
  screen=el.querySelector('#cScr');
  el.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>{if(!playing)press(b.dataset.k)}));
  el.querySelector('#cUse').onclick=()=>{if(onAns&&hist.length)onAns(plainE(ans))};

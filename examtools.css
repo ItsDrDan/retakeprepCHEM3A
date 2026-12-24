@@ -13,6 +13,7 @@
 #calcDock .scr .herr{color:#7a1020;font-weight:700;font-size:.85rem}
 #calcDock .scr .cc{display:inline-block;width:2px;height:1.05em;background:#1b2418;vertical-align:middle;animation:blink 1s steps(1) infinite;margin:0 1px}
 #calcDock .scr .slot{display:inline-block;width:.6em;height:.8em;border:1px dashed #1b241888;vertical-align:middle;margin:0 1px}
+#calcDock .scr .rd{display:inline-block;border-top:1.5px solid #1b2418;padding:1px 2px 0;margin-right:2px}
 #calcDock .scr .mf{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px;font-size:.92em}
 #calcDock .scr .mf>b{height:1.5px;background:#1b2418;align-self:stretch}
 #calcDock .scr .mf>span{min-width:.7em;text-align:center;display:inline-flex;align-items:center}
